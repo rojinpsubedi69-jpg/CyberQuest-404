@@ -86,9 +86,11 @@ CyberQuest/
 │   ├── service-worker.js
 │   └── icon.svg
 ├── tests/
-├── .env
+├── .vscode/
+├── .env.example
 ├── .gitignore
 ├── package.json
 ├── server.js
+├── start-windows.bat
 └── README.md
 ```
