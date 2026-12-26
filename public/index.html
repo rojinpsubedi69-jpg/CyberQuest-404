@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142338">
+  <meta name="description" content="CyberQuest 404 — adaptive cybersecurity learning, practical simulations, skills assessment, and AI mentoring.">
+  <title>CyberQuest 404 — Learn. Practise. Prove your skills.</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cyberquest404.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#learn" aria-label="CyberQuest 404 home">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 34 9v10c0 9-5.7 14.7-14 18C11.7 33.7 6 28 6 19V9l14-6Z" fill="currentColor" opacity=".18"/><path d="M20 7 30 11v8c0 6.5-3.8 11-10 13.8C13.8 30 10 25.5 10 19v-8l10-4Z" fill="currentColor"/><path d="m15 20 3.2 3.2L25.5 16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand-name">Cyber<span>Quest 404</span><small>LEARN · PRACTISE · PROVE</small></span>
+      </a>
+      <div class="nav-label">LEARNING</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="learn"><span class="nav-icon">▤</span><span>Learn</span><span class="nav-end">01</span></button>
+        <button class="nav-item" data-page="practice"><span class="nav-icon">⌁</span><span>Practice Lab</span></button>
+        <button class="nav-item" data-page="skills"><span class="nav-icon">◫</span><span>Skills</span></button>
+        <button class="nav-item" data-page="careers"><span class="nav-icon">↗</span><span>Career Paths</span></button>
+      </nav>
+      <div class="nav-label nav-label-space">YOUR MENTOR</div>
+      <nav class="primary-nav" aria-label="Mentor navigation">
+        <button class="nav-item mentor-nav" data-page="mentor"><span class="nav-icon">✳</span><span>AI Cyber Mentor</span><span class="live-dot"></span></button>
+        <button class="nav-item" data-page="profile"><span class="nav-icon">◎</span><span>My Profile</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note"><span class="note-icon">✦</span><div><strong>Skills over scores</strong><p>Build knowledge you can demonstrate.</p></div></div>
+        <div class="sidebar-user"><div class="avatar">CQ</div><div class="user-identity"><strong id="sidebar-name">Learner</strong><small id="sidebar-level">Beginner learner</small></div><button class="icon-button" data-action="profile" aria-label="Open profile">···</button></div>
+      </div>
+    </aside>
+
+    <main class="main-column">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="menu-toggle" aria-label="Open navigation">☰</button>
+        <div class="breadcrumb"><span>CYBERQUEST 404</span><b>/</b><strong id="page-context">LEARNING PATH</strong></div>
+        <div class="topbar-right">
+          <div class="top-stat" title="Learning streak"><span class="stat-flame">🔥</span><strong id="top-streak">0</strong><small>day streak</small></div>
+          <div class="top-stat heart-stat" title="Lives"><span class="heart-mini">♥</span><strong id="top-hearts">5/5</strong><small>hearts</small></div>
+          <div class="top-stat" title="Level progress"><span class="stat-star">★</span><strong id="top-level">1</strong><small>level</small></div>
+          <div class="top-stat point-stat" title="Points for AI hints"><span class="point-gem">◆</span><strong id="top-points">0</strong><small>points</small></div>
+          <div class="top-stat xp-stat" title="Experience points"><span class="stat-star">✦</span><strong id="top-xp">0</strong><small>XP</small></div>
+          <button class="sound-toggle" id="sound-toggle" data-action="toggle-sound" aria-label="Mute sounds" title="Sound on">🔊</button>
+          <button class="avatar top-avatar" data-action="profile" aria-label="Open profile">CQ</button>
+        </div>
+      </header>
+      <div class="content-wrap" id="app" tabindex="-1">
+        <div class="loading-state"><div class="loader"></div><p>Preparing your learning space…</p></div>
+      </div>
+      <footer class="app-footer"><span>CYBERQUEST 404 <span class="footer-dot">●</span> LEARN RESPONSIBLY</span><span>Educational simulations only · Practice safely</span></footer>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="/app.js?v=heart-cert-demo-5"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "CyberQuest — Cybersecurity Learning",
+  "short_name": "CyberQuest",
+  "description": "Learn cybersecurity, practise safely, and demonstrate your skills.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7f7",
+  "theme_color": "#142338",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
