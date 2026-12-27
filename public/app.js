@@ -2,6 +2,26 @@ import { LESSONS, STAGES, CAREERS, LABS } from './curriculum.js';
 import { makeQuiz, scoreQuiz, competencyFor, recommendedDifficulty, getUnlockedLessonIds, skillDelta } from './logic.js';
 
 const STORAGE_KEY = 'cyberquest.v1';
+const ACTIVE_ACCOUNT_KEY = 'cyberquest.active-account.v1';
+const STUDENT_REGISTRY_KEY = 'cyberquest.school-students.v1';
+const TEACHER_REGISTRY_KEY = 'cyberquest.school-teachers.v1';
+const STUDENT_PROGRESS_PREFIX = 'cyberquest.student-progress.v1.';
+const LEGACY_PROGRESS_MIGRATED_KEY = 'cyberquest.legacy-progress-migrated.v1';
+const SCHOOLS = [
+  {id:'northstar-stem',name:'Northstar STEM Academy'},
+  {id:'riverside-collegiate',name:'Riverside Collegiate'},
+  {id:'cedar-valley',name:'Cedar Valley High School'},
+  {id:'lakeside-technical',name:'Lakeside Technical College'},
+  {id:'eastbridge-senior',name:'Eastbridge Senior School'}
+];
+const DEMO_ROSTER = {
+  [SCHOOLS[0].id]: {
+    students:['STU-101','STU-102','STU-103','STU-104','STU-105'],
+    teachers:['TCH-201'],
+    invigilators:['INV-901'],
+    assignments:{'TCH-201':['STU-101','STU-102','STU-103','STU-104','STU-105']}
+  }
+};
 const SKILL_CATEGORIES = [
   { name:'Cybersecurity Foundations', ids:[1,2,3,4,5] },
   { name:'Password Security', ids:[6,7,8,9,10] },
@@ -19,7 +39,7 @@ const SKILL_CATEGORIES = [
 const LEVELS = ['Beginner','Intermediate','Advanced'];
 const MAX_HEARTS = 5;
 const DEMO_CODES = { hearts:'CQ404-HEARTS-5X9Q-7V2M-K8RD-P3LA-Z6WF-N4TC', certificate:'CQ404-ADMIN-PREVIEW-9KX4-V2RM-7QPW-3D8L-H6NC-Z5TA' };
-const pageNames = { learn:'LEARNING PATH', practice:'PRACTICE LAB', skills:'SKILL DEVELOPMENT', careers:'CAREER EXPLORER', mentor:'AI CYBER MENTOR', profile:'MY PROFILE' };
+const pageNames = { learn:'LEARNING PATH', practice:'PRACTICE LAB', skills:'SKILL DEVELOPMENT', careers:'CAREER EXPLORER', mentor:'AI CYBER MENTOR', profile:'MY PROFILE', teacher:'TEACHER SNAPSHOT', invigilator:'INVIGILATOR OVERSIGHT' };
 const emailSamples = [
   { sender:'it-support@school.example.test', subject:'Your account needs attention', body:'A sign-in was detected. Open the official school portal from your saved bookmark to review account activity.', suspicious:false, why:'The sender domain and message context are consistent in this fictional example. Still verify through the official portal rather than relying on the email link.' },
   { sender:'security@sch0ol-account.example.test', subject:'URGENT: mailbox will close in 20 minutes', body:'Your mailbox will be deleted. Confirm your password and one-time code at the link below immediately.', suspicious:true, why:'The sender uses a lookalike spelling, creates artificial urgency, and asks for credentials and a one-time code.' },
@@ -65,8 +85,14 @@ const GAME_MISSIONS = [
   {id:'fake-update',title:'The Fake Update Pop-Up',skill:'Device Security',icon:'⬆',kind:'choice',safe:1,short:'Handle an urgent update prompt safely.',prompt:'A pop-up on a video site says your browser is infected and offers a download to "fix it now".',choices:['Download the file immediately to stop the warning.','Close the pop-up and check updates through the browser or device’s official settings.','Call the phone number shown in the pop-up.'],explain:'Unexpected warnings can be scare tactics. Use the device’s built-in update settings or official support route.'}
 ];
 
-let state = loadState();
-let currentPage = 'learn';
+let activeAccount = loadActiveAccount();
+let activeProgressKey = progressKeyForAccount(activeAccount);
+if (activeAccount?.role === 'student') {
+  migrateLegacyStudentProgress(activeAccount, activeProgressKey);
+  registerStudentAccount(activeAccount);
+} else if (activeAccount?.role === 'teacher') registerTeacherAccount(activeAccount);
+let state = loadState(activeProgressKey);
+let currentPage = activeAccount?.role === 'teacher' ? 'teacher' : activeAccount?.role === 'invigilator' ? 'invigilator' : 'learn';
 let selectedLessonId = null;
 let activeLessonDifficulty = null;
 let lessonQuiz = null;
@@ -117,15 +143,111 @@ function defaultState() {
     baselineDate:null
   };
 }
-function loadState() {
+function readLocalJson(key, fallback) {
+  try { const value=JSON.parse(localStorage.getItem(key)||'null'); return value ?? fallback; }
+  catch { return fallback; }
+}
+function loadActiveAccount() {
+  const account=readLocalJson(ACTIVE_ACCOUNT_KEY,null);
+  if(!account||!['student','teacher','invigilator'].includes(account.role)||!SCHOOLS.some(s=>s.id===account.schoolId)||!account.userId)return null;
+  const school=SCHOOLS.find(s=>s.id===account.schoolId);
+  const userId=String(account.userId).toUpperCase();
+  if(!roleIdIsValid(account.role,account.schoolId,userId))return null;
+  return {...account,schoolName:school.name,userId};
+}
+function progressKeyForAccount(account) {
+  return account?.role==='student' ? `${STUDENT_PROGRESS_PREFIX}${account.schoolId}.${String(account.userId).toUpperCase()}` : STORAGE_KEY;
+}
+function migrateLegacyStudentProgress(account,key) {
+  if(account?.role!=='student'||localStorage.getItem(LEGACY_PROGRESS_MIGRATED_KEY)==='true')return;
+  if(!localStorage.getItem(key)) {
+    const legacy=localStorage.getItem(STORAGE_KEY);
+    if(legacy)localStorage.setItem(key,legacy);
+  }
+  localStorage.setItem(LEGACY_PROGRESS_MIGRATED_KEY,'true');
+}
+function normalizeProgress(saved) {
+  const base=defaultState();
+  return { ...base, ...saved, profile:{...base.profile,...saved.profile}, skillRecords:saved.skillRecords||{}, completedLessons:Array.isArray(saved.completedLessons)?saved.completedLessons:[], lessonAttempts:Array.isArray(saved.lessonAttempts)?saved.lessonAttempts:[], labResults:Array.isArray(saved.labResults)?saved.labResults:[], lessonHeartPenalties:Array.isArray(saved.lessonHeartPenalties)?saved.lessonHeartPenalties:[], labHeartPenalties:Array.isArray(saved.labHeartPenalties)?saved.labHeartPenalties:[], gameMissions:Array.isArray(saved.gameMissions)?saved.gameMissions:[], gameScores:saved.gameScores||{} };
+}
+function loadState(storageKey=STORAGE_KEY) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
     if (!saved) return defaultState();
-    const base = defaultState();
-    return { ...base, ...saved, profile:{...base.profile,...saved.profile}, skillRecords:saved.skillRecords || {}, completedLessons:saved.completedLessons || [], lessonAttempts:saved.lessonAttempts || [], labResults:saved.labResults || [], lessonHeartPenalties:Array.isArray(saved.lessonHeartPenalties)?saved.lessonHeartPenalties:[], labHeartPenalties:Array.isArray(saved.labHeartPenalties)?saved.labHeartPenalties:[], gameMissions:Array.isArray(saved.gameMissions)?saved.gameMissions:[], gameScores:saved.gameScores||{} };
+    return normalizeProgress(saved);
   } catch { return defaultState(); }
 }
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateTopbar(); }
+function readStudentRegistry() { const rows=readLocalJson(STUDENT_REGISTRY_KEY,[]); return Array.isArray(rows)?rows:[]; }
+function writeStudentRegistry(rows) { localStorage.setItem(STUDENT_REGISTRY_KEY,JSON.stringify(rows)); }
+function assignedTeacherFor(account) {
+  const roster=DEMO_ROSTER[account?.schoolId];
+  return Object.entries(roster?.assignments||{}).find(([,ids])=>ids.includes(String(account.userId).toUpperCase()))?.[0]||'';
+}
+function registerStudentAccount(account) {
+  if(account?.role!=='student')return;
+  const rows=readStudentRegistry(), now=new Date().toISOString();
+  const next={schoolId:account.schoolId,schoolName:account.schoolName,userId:account.userId,teacherId:assignedTeacherFor(account),lastActive:now};
+  const index=rows.findIndex(row=>row.schoolId===next.schoolId&&row.userId===next.userId);
+  if(index<0)rows.push(next);else rows[index]={...rows[index],...next};
+  writeStudentRegistry(rows);
+}
+function registerTeacherAccount(account) {
+  if(account?.role!=='teacher')return;
+  const rows=readLocalJson(TEACHER_REGISTRY_KEY,[]), now=new Date().toISOString();
+  const next={schoolId:account.schoolId,schoolName:account.schoolName,userId:account.userId,lastActive:now};
+  const index=rows.findIndex(row=>row.schoolId===next.schoolId&&row.userId===next.userId);
+  if(index<0)rows.push(next);else rows[index]={...rows[index],...next};
+  localStorage.setItem(TEACHER_REGISTRY_KEY,JSON.stringify(rows));
+}
+function savedStudentRows(schoolId,teacherId='') {
+  return readStudentRegistry().filter(row=>row.schoolId===schoolId&&(!teacherId||row.teacherId===teacherId)).map(row=>{
+    const account={role:'student',schoolId:row.schoolId,userId:row.userId};
+    const progress=loadState(progressKeyForAccount(account));
+    const attempts=progress.lessonAttempts||[];
+    const average=attempts.length?Math.round(attempts.reduce((sum,item)=>sum+(Number(item.score)||0),0)/attempts.length):0;
+    const labScores=(progress.labResults||[]).map(item=>Number(item.score)||0);
+    return {...row,progress,lessons:progress.completedLessons.length,lessonPercent:Math.round(progress.completedLessons.length/LESSONS.length*100),averageScore:average,gameCount:progress.gameMissions.length,labCount:labScores.filter(score=>score>=60).length,labAverage:labScores.length?Math.round(labScores.reduce((sum,score)=>sum+score,0)/labScores.length):0,xp:Number(progress.profile.xp)||0,courseComplete:progress.completedLessons.length>=LESSONS.length};
+  }).sort((a,b)=>a.userId.localeCompare(b.userId));
+}
+function activeTeacherRows(schoolId) {
+  const rows=readLocalJson(TEACHER_REGISTRY_KEY,[]), cutoff=Date.now()-30*24*60*60*1000;
+  return (Array.isArray(rows)?rows:[]).filter(row=>row.schoolId===schoolId&&Date.parse(row.lastActive)>=cutoff).map(row=>({ ...row,assignedCount:(DEMO_ROSTER[schoolId]?.assignments?.[row.userId]||[]).length }));
+}
+function roleIdIsValid(role,schoolId,userId) {
+  const roster=DEMO_ROSTER[schoolId],field=role==='student'?'students':role==='teacher'?'teachers':role==='invigilator'?'invigilators':'';
+  return Boolean(field&&roster?.[field]?.includes(String(userId||'').trim().toUpperCase()));
+}
+function loginToRolePortal() {
+  const role=document.getElementById('role-choice')?.value||'';
+  const schoolId=document.getElementById('role-school')?.value||'';
+  const userId=(document.getElementById('role-user-id')?.value||'').trim().toUpperCase();
+  const school=SCHOOLS.find(item=>item.id===schoolId);
+  if(!school||!roleIdIsValid(role,schoolId,userId)){toast('That ID is not enabled for the selected role and school. Check the demo IDs in this profile menu.','error');return;}
+  if(activeAccount?.role==='student')saveState();
+  activeAccount={role,schoolId,schoolName:school.name,userId};
+  localStorage.setItem(ACTIVE_ACCOUNT_KEY,JSON.stringify(activeAccount));
+  activeProgressKey=progressKeyForAccount(activeAccount);
+  selectedLessonId=null;selectedLabId=null;activeGameMissionId=null;certificateOpen=false;certificatePreview=false;stopQuizTimer();
+  if(role==='student') {
+    migrateLegacyStudentProgress(activeAccount,activeProgressKey);
+    state=loadState(activeProgressKey);
+    currentPage='learn';
+    registerStudentAccount(activeAccount);
+    saveState();
+  } else {
+    state=defaultState();
+    currentPage=role==='teacher'?'teacher':'invigilator';
+    if(role==='teacher')registerTeacherAccount(activeAccount);
+  }
+  render();
+  toast(`Opened ${role} portal for ${school.name}.`,'success');
+}
+function saveState() {
+  activeProgressKey=progressKeyForAccount(activeAccount);
+  localStorage.setItem(activeProgressKey, JSON.stringify(state));
+  if(activeAccount?.role==='student')registerStudentAccount(activeAccount);
+  updateTopbar();
+}
 function esc(value='') { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function markLearningActivity() {
@@ -302,6 +424,16 @@ async function buyQuizHint() {
   render();
 }
 function updateTopbar() {
+  const role=activeAccount?.role||'student';
+  document.body.dataset.portalRole=role;
+  document.body.classList.toggle('institutional-student',activeAccount?.role==='student');
+  document.querySelectorAll('[data-nav-student]').forEach(el=>el.hidden=Boolean(activeAccount&&role!=='student'));
+  document.querySelectorAll('[data-nav-teacher]').forEach(el=>el.hidden=role!=='teacher');
+  document.querySelectorAll('[data-nav-invigilator]').forEach(el=>el.hidden=role!=='invigilator');
+  document.querySelectorAll('[data-student-chrome]').forEach(el=>el.hidden=Boolean(activeAccount&&role!=='student'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.page===currentPage));
+  const context=document.getElementById('page-context');
+  if(context)context.textContent=pageNames[currentPage]||pageNames.learn;
   document.getElementById('top-streak').textContent = state.profile.streak || 0;
   document.getElementById('top-xp').textContent = state.profile.xp || 0;
   document.getElementById('top-level').textContent = getLevelProgress(state.profile.xp).level;
@@ -309,11 +441,14 @@ function updateTopbar() {
   document.getElementById('top-hearts').textContent = `${Math.max(0,Math.min(5,Number(state.profile.hearts??5)))}/5`;
   const soundToggle=document.getElementById('sound-toggle');
   if(soundToggle){soundToggle.textContent=state.profile.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',state.profile.muted?'Turn sounds on':'Mute sounds');soundToggle.title=state.profile.muted?'Sound off':'Sound on';}
-  document.getElementById('sidebar-name').textContent = state.profile.name || 'Learner';
-  document.getElementById('sidebar-level').textContent = `${state.profile.difficulty} learner`;
+  document.getElementById('sidebar-name').textContent = activeAccount?.userId||state.profile.name||'Learner';
+  document.getElementById('sidebar-level').textContent = activeAccount?`${activeAccount.schoolName} · ${role}`:`${state.profile.difficulty} learner`;
 }
 function setPage(page) {
   if (!pageNames[page]) return;
+  const role=activeAccount?.role||'student';
+  const allowed=role==='teacher'?['teacher','profile']:role==='invigilator'?['invigilator','profile']:['learn','practice','skills','careers','mentor','profile'];
+  if(!allowed.includes(page)){toast('That page is not part of the active role portal.');return;}
   stopQuizTimer();
   activeGameMissionId=null;gameFeedback=null;certificateOpen=false;certificatePreview=false;
   currentPage = page;
@@ -326,6 +461,8 @@ function setPage(page) {
 function render() {
   const app = document.getElementById('app');
   updateTopbar();
+  if(activeAccount?.role==='teacher') { app.innerHTML=currentPage==='profile'?renderProfile():renderTeacherDashboard(); return; }
+  if(activeAccount?.role==='invigilator') { app.innerHTML=currentPage==='profile'?renderProfile():renderInvigilatorDashboard(); return; }
   if (!state.profile.onboarded) { app.innerHTML = renderOnboarding(); return; }
   const verifyId=new URLSearchParams(location.search).get('verify');
   if(verifyId){app.innerHTML=renderVerification(verifyId);return;}
@@ -623,9 +760,30 @@ function askMentorForLesson() {
   const seed=`Teach me this lesson: ${l.title}. Objective: ${l.objective}. Explanation: ${l.explanations[state.profile.difficulty]}. Please explain it with an example and a quick check for understanding.`;
   mentorMessages.pop();sendMentor(seed);
 }
+function renderRoleSwitcher() {
+  const current=activeAccount?`<div class="role-account-current"><span class="role-pill">${esc(activeAccount.role)}</span><div><strong>${esc(activeAccount.schoolName)}</strong><small>${activeAccount.role==='student'?'Student ID':'Account ID'}: ${esc(activeAccount.userId)}</small></div></div>`:'<p class="small muted">No school account is active. Your current learner profile remains available until you choose a valid school ID.</p>';
+  const demoRoster=DEMO_ROSTER[SCHOOLS[0].id];
+  return `<section class="card profile-card role-switcher-card"><div class="role-card-heading"><div><div class="eyebrow">SCHOOL PORTALS</div><h2>Role access</h2><p>Choose a role, school, and demo ID to open its local portal.</p></div>${current}</div><div class="role-login-grid"><div class="field"><label for="role-choice">Role</label><select id="role-choice"><option value="student" ${activeAccount?.role==='student'?'selected':''}>Student</option><option value="teacher" ${activeAccount?.role==='teacher'?'selected':''}>Teacher</option><option value="invigilator" ${activeAccount?.role==='invigilator'?'selected':''}>Invigilator</option></select></div><div class="field"><label for="role-school">School or college</label><select id="role-school">${SCHOOLS.map(s=>`<option value="${esc(s.id)}" ${activeAccount?.schoolId===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div><div class="field role-user-id-field"><label for="role-user-id">User ID</label><input id="role-user-id" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Enter your school ID" value="${esc(activeAccount?.userId||'')}"></div></div><div class="role-login-actions"><button class="button button-primary" data-action="role-login">Open selected portal →</button><small>Mock demo authentication only. Role IDs are stored in this browser and are not secure credentials.</small></div><details class="role-demo-ids"><summary>Demo IDs for ${esc(SCHOOLS[0].name)}</summary><p><b>Students:</b> ${demoRoster.students.join(', ')}</p><p><b>Teacher:</b> ${demoRoster.teachers.join(', ')} · <b>Invigilator:</b> ${demoRoster.invigilators.join(', ')}</p><small>The other four school options are placeholders and have no demo IDs configured.</small></details></section>`;
+}
+function renderTeacherDashboard() {
+  const students=savedStudentRows(activeAccount.schoolId,activeAccount.userId);
+  const studentRows=students.length?students.map(row=>`<tr><td><strong>${esc(row.userId)}</strong></td><td>${esc(row.progress.profile.name||'Learner')}</td><td>${row.lessons}/${LESSONS.length}</td><td>${row.averageScore?`${row.averageScore}%`:'—'}</td><td>${row.labCount}/${LABS.length}</td><td><div class="teacher-progress"><span>${row.lessonPercent}%</span><div class="progress-track"><div class="progress-fill" style="width:${row.lessonPercent}%"></div></div></div></td></tr>`).join(''):'<tr><td colspan="6" class="teacher-empty">No student progress has been saved in this browser yet. Sign in with a student demo ID and complete activities to populate this table.</td></tr>';
+  const chapters=STAGES.map((stage,index)=>{const lessons=LESSONS.filter(lesson=>lesson.stage===index);if(!lessons.length)return '';return `<details class="teacher-stage"><summary><span>Chapter ${String(index+1).padStart(2,'0')} · ${esc(stage)}</span><small>${lessons.length} teaching notes</small></summary><div class="teacher-lesson-list">${lessons.map(lesson=>`<article class="teacher-lesson"><h4>${String(lesson.id).padStart(2,'0')}. ${esc(lesson.title)}</h4><p><b>Learning objective.</b> ${esc(lesson.objective)}</p><p><b>Core explanation.</b> ${esc(lesson.explanations.Beginner)}</p><p><b>Extended context.</b> ${esc(lesson.explanations.Intermediate)} ${esc(lesson.explanations.Advanced)}</p><p><b>Example and discussion.</b> ${esc(lesson.example)} ${esc(lesson.activity)}</p><p><b>Key idea and safe habit.</b> ${esc(lesson.keyIdea)} ${esc(lesson.habit)} ${esc(lesson.risk)}</p><small>${esc(lesson.skill)} · Teacher reading notes; no quiz controls</small></article>`).join('')}</div></details>`;}).join('');
+  return `<div class="page-heading"><div><div class="eyebrow">TEACHER PORTAL · ${esc(activeAccount.schoolName)}</div><h1>Teacher snapshot</h1><p>Review classroom learning evidence and open the full lesson library as teaching notes.</p></div><span class="tag">${esc(activeAccount.userId)}</span></div><section class="card teacher-roster-card"><div class="teacher-section-heading"><div><h2>Student scores and progress</h2><p>Local browser records refresh when the dashboard is opened. No mission or certificate data is shown.</p></div><span class="tag">${students.length} students</span></div><div class="teacher-table-wrap"><table class="teacher-table"><thead><tr><th>Student ID</th><th>Display name</th><th>Lessons</th><th>Avg quiz score</th><th>Practice labs passed</th><th>Course progress</th></tr></thead><tbody>${studentRows}</tbody></table></div></section><section class="teacher-library-section"><div class="page-heading"><div><div class="eyebrow">20 CHAPTERS · ${LESSONS.length} LESSONS</div><h2>Lesson library</h2><p>Structured teaching notes with objectives, explanations, examples, and discussion prompts. This view contains no interactive quizzes.</p></div></div><div class="teacher-library">${chapters}</div></section>`;
+}
+function renderInvigilatorDashboard() {
+  const students=savedStudentRows(activeAccount.schoolId);
+  const teachers=activeTeacherRows(activeAccount.schoolId);
+  const complete=students.filter(row=>row.courseComplete).length;
+  const completionRate=students.length?Math.round(complete/students.length*100):0;
+  const averageProgress=students.length?Math.round(students.reduce((sum,row)=>sum+row.lessonPercent,0)/students.length):0;
+  const teacherRows=teachers.length?teachers.map(row=>`<tr><td><strong>${esc(row.userId)}</strong></td><td>${esc(row.schoolName)}</td><td>${row.assignedCount}</td><td>${new Date(row.lastActive).toLocaleString()}</td></tr>`).join(''):'<tr><td colspan="4" class="teacher-empty">No teacher demo account has been active in this browser during the past 30 days.</td></tr>';
+  return `<div class="page-heading"><div><div class="eyebrow">INVIGILATOR PORTAL · ${esc(activeAccount.schoolName)}</div><h1>Class oversight</h1><p>Local-only roster and course completion analytics for this school.</p></div><span class="tag">${esc(activeAccount.userId)}</span></div><div class="oversight-metrics"><section class="card oversight-metric"><small>Students with local records</small><strong>${students.length}</strong></section><section class="card oversight-metric"><small>Completed all ${LESSONS.length} lessons</small><strong>${complete}</strong></section><section class="card oversight-metric"><small>Full-course completion rate</small><strong>${completionRate}%</strong></section><section class="card oversight-metric"><small>Average class lesson progress</small><strong>${averageProgress}%</strong></section></div><section class="card teacher-roster-card"><div class="teacher-section-heading"><div><h2>Active teachers</h2><p>Teacher IDs seen in this browser within the past 30 days, with assigned roster sizes.</p></div><span class="tag">${teachers.length} active</span></div><div class="teacher-table-wrap"><table class="teacher-table"><thead><tr><th>Teacher ID</th><th>School</th><th>Students assigned</th><th>Last active</th></tr></thead><tbody>${teacherRows}</tbody></table></div></section><p class="local-data-note">These figures use localStorage from this browser only. They are not shared between devices and are not an authoritative school record.</p>`;
+}
 function renderProfile() {
+  if(activeAccount&&activeAccount.role!=='student')return `<div class="page-heading"><div><div class="eyebrow">PORTAL ACCOUNT</div><h1>My profile</h1><p>Review this local demo account or switch to another valid school role.</p></div><span class="tag">${esc(activeAccount.role)}</span></div>${renderRoleSwitcher()}`;
   const levelProgress = getLevelProgress(state.profile.xp);
-  return `<div class="page-heading"><div><div class="eyebrow">YOUR CYBERQUEST ACCOUNT</div><h1>My profile</h1><p>Manage your learning preferences and review your progress.</p></div><span class="tag">Local profile</span></div>
+  return `<div class="page-heading"><div><div class="eyebrow">YOUR CYBERQUEST ACCOUNT</div><h1>My profile</h1><p>Manage your learning preferences and review your progress.</p></div><span class="tag">Local profile</span></div>${renderRoleSwitcher()}
     <div class="profile-grid"><section class="card profile-card"><h3>Learner details</h3><div class="field"><label for="profile-name">Display name</label><input id="profile-name" maxlength="32" value="${esc(state.profile.name)}"></div><div class="field"><label for="profile-level">Learning level</label><select id="profile-level">${LEVELS.map(x=>`<option ${state.profile.difficulty===x?'selected':''}>${x}</option>`).join('')}</select></div><label class="check-row"><input type="checkbox" id="profile-adaptive" ${state.profile.adaptive?'checked':''}> Adapt lesson difficulty automatically using my demonstrated performance</label><label class="check-row" style="margin-top:8px"><input type="checkbox" id="profile-reminders" ${state.profile.reminders?'checked':''}> Enable optional learning reminders (preference only)</label><button class="button button-primary" style="margin-top:13px" data-action="save-profile">Save preferences</button></section>
     <section class="card profile-card"><h3>Learning summary</h3><div class="profile-row"><span>Core lessons completed</span><strong>${state.completedLessons.length}/${LESSONS.length}</strong></div><div class="profile-row"><span>Experience points</span><strong>${state.profile.xp} XP</strong></div><div class="profile-row"><span>Hint points</span><strong>${state.profile.points||0}</strong></div><div class="profile-row"><span>Current level</span><strong>Level ${levelProgress.level}</strong></div><div class="profile-row"><span>Next level</span><strong>${levelProgress.current}/${levelProgress.needed} XP</strong></div><div class="profile-row"><span>Learning streak</span><strong>${state.profile.streak} days</strong></div><div class="profile-row"><span>Practical missions attempted</span><strong>${state.labResults.length}</strong></div><div class="profile-row"><span>Skills demonstrated</span><strong>${Object.values(state.skillRecords).filter(x=>x.demonstrated).length}</strong></div><div class="profile-row"><span>Achievements</span><strong>${state.achievements.length}</strong></div></section>
     <section class="card profile-card demo-tools-card"><h3>Demo tools</h3><p>Local presentation helpers only. These codes are embedded in this demo app and are not secure access controls.</p><div class="field"><label for="demo-code-input">Enter a demo code</label><input id="demo-code-input" autocomplete="off" spellcheck="false" placeholder="Paste an admin demo code"></div><button class="button button-outline" data-action="redeem-demo-code">Apply code</button><div class="demo-code-note"><small>Heart refill: restores 5 hearts. Certificate: opens a watermarked admin preview only.</small></div><div class="streak-repair-box"><strong>Streak support · demo</strong><p>${isStreakBroken()?'Your streak has lapsed. This mock support option restores the saved streak for this local demo.':'Your streak is active, so no repair is needed.'}</p><button class="button button-outline" data-action="streak-repair" ${isStreakBroken()?'':'disabled'}>Mock streak repair · $1.00 demo (no charge)</button><small>No money is charged or collected by this prototype.</small></div></section>
@@ -658,6 +816,7 @@ function submitCrypto() { finishMission('Defensive Security',90,'Encryption and 
 document.addEventListener('click',async event=>{
   const actionEl=event.target.closest('[data-action]');if(!actionEl)return;
   const a=actionEl.dataset.action;
+  if(a==='role-login'){loginToRolePortal();return;}
   if(a==='open-game-mission'){const m=GAME_MISSIONS.find(x=>x.id===actionEl.dataset.id);if(!m)return;const i=GAME_MISSIONS.indexOf(m);if(i>0&&!state.gameMissions.includes(GAME_MISSIONS[i-1].id)){toast('Clear the previous mission to unlock this one.');return;}activeGameMissionId=m.id;gameFeedback=null;selectedGameChoice=null;selectedGameFlags=[];gamePenaltyApplied=false;render();}
   else if(a==='game-home'){activeGameMissionId=null;gameFeedback=null;certificateOpen=false;currentPage='learn';render();}
   else if(a==='game-flag'){const flag=actionEl.dataset.flag;selectedGameFlags=selectedGameFlags.includes(flag)?selectedGameFlags.filter(x=>x!==flag):[...selectedGameFlags,flag];render();}
@@ -726,7 +885,7 @@ document.addEventListener('click',async event=>{
   else if(a==='mentor-suggest')sendMentor(actionEl.dataset.text);
   else if(a==='save-profile'){state.profile.name=document.getElementById('profile-name').value.trim()||'Learner';state.profile.difficulty=document.getElementById('profile-level').value;state.profile.startLessonId=Math.max(state.profile.startLessonId||1,state.profile.difficulty==='Advanced'?21:state.profile.difficulty==='Intermediate'?6:1);state.profile.adaptive=document.getElementById('profile-adaptive').checked;state.profile.reminders=document.getElementById('profile-reminders').checked;saveState();render();toast('Profile preferences saved.','success');}
   else if(a==='export-data')exportData();
-  else if(a==='reset-data'){if(confirm('Reset all CyberQuest progress stored in this browser? This cannot be undone. Export your data first if you need a copy.')){localStorage.removeItem(STORAGE_KEY);state=defaultState();selectedLessonId=null;selectedLabId=null;baselineRun=null;render();toast('Local progress was reset.');}}
+  else if(a==='reset-data'){if(confirm('Reset all CyberQuest progress stored for this learner in this browser? This cannot be undone. Export your data first if you need a copy.')){localStorage.removeItem(activeProgressKey||STORAGE_KEY);state=defaultState();selectedLessonId=null;selectedLabId=null;baselineRun=null;render();toast('Local progress was reset.');}}
 });
 
 document.addEventListener('change',event=>{
@@ -742,6 +901,9 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('submit',event=>{
   if(event.target.id==='mentor-form') {event.preventDefault();const input=document.getElementById('mentor-input');const value=input.value;input.value='';sendMentor(value);}
+});
+window.addEventListener('storage',event=>{
+  if((event.key===STUDENT_REGISTRY_KEY||event.key===TEACHER_REGISTRY_KEY||event.key?.startsWith(STUDENT_PROGRESS_PREFIX))&&['teacher','invigilator'].includes(activeAccount?.role))render();
 });
 document.getElementById('menu-toggle').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
 document.querySelectorAll('.nav-item').forEach(el=>el.addEventListener('click',()=>setPage(el.dataset.page)));

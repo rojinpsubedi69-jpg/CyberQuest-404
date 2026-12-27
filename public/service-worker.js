@@ -1,4 +1,4 @@
-const CACHE = 'cyberquest-shell-v5';
+const CACHE = 'cyberquest-shell-v6-role-portals';
 const CORE = ['/', '/index.html', '/styles.css', '/cyberquest404.css', '/app.js', '/curriculum.js', '/logic.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));

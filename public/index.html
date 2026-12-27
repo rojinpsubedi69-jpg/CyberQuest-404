@@ -18,16 +18,18 @@
         <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 34 9v10c0 9-5.7 14.7-14 18C11.7 33.7 6 28 6 19V9l14-6Z" fill="currentColor" opacity=".18"/><path d="M20 7 30 11v8c0 6.5-3.8 11-10 13.8C13.8 30 10 25.5 10 19v-8l10-4Z" fill="currentColor"/><path d="m15 20 3.2 3.2L25.5 16" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span class="brand-name">Cyber<span>Quest 404</span><small>LEARN · PRACTISE · PROVE</small></span>
       </a>
-      <div class="nav-label">LEARNING</div>
-      <nav class="primary-nav" aria-label="Main navigation">
+      <div class="nav-label" data-nav-student>LEARNING</div>
+      <nav class="primary-nav" aria-label="Main navigation" data-nav-student>
         <button class="nav-item active" data-page="learn"><span class="nav-icon">▤</span><span>Learn</span><span class="nav-end">01</span></button>
         <button class="nav-item" data-page="practice"><span class="nav-icon">⌁</span><span>Practice Lab</span></button>
         <button class="nav-item" data-page="skills"><span class="nav-icon">◫</span><span>Skills</span></button>
         <button class="nav-item" data-page="careers"><span class="nav-icon">↗</span><span>Career Paths</span></button>
       </nav>
-      <div class="nav-label nav-label-space">YOUR MENTOR</div>
-      <nav class="primary-nav" aria-label="Mentor navigation">
-        <button class="nav-item mentor-nav" data-page="mentor"><span class="nav-icon">✳</span><span>AI Cyber Mentor</span><span class="live-dot"></span></button>
+      <div class="nav-label nav-label-space" data-nav-student>YOUR MENTOR</div>
+      <nav class="primary-nav" aria-label="Portal navigation">
+        <button class="nav-item mentor-nav" data-page="mentor" data-nav-student><span class="nav-icon">✳</span><span>AI Cyber Mentor</span><span class="live-dot"></span></button>
+        <button class="nav-item" data-page="teacher" data-nav-teacher hidden><span class="nav-icon">▤</span><span>Teacher Snapshot</span></button>
+        <button class="nav-item" data-page="invigilator" data-nav-invigilator hidden><span class="nav-icon">⌑</span><span>Invigilator Oversight</span></button>
         <button class="nav-item" data-page="profile"><span class="nav-icon">◎</span><span>My Profile</span></button>
       </nav>
       <div class="sidebar-bottom">
@@ -41,12 +43,12 @@
         <button class="mobile-menu icon-button" id="menu-toggle" aria-label="Open navigation">☰</button>
         <div class="breadcrumb"><span>CYBERQUEST 404</span><b>/</b><strong id="page-context">LEARNING PATH</strong></div>
         <div class="topbar-right">
-          <div class="top-stat" title="Learning streak"><span class="stat-flame">🔥</span><strong id="top-streak">0</strong><small>day streak</small></div>
-          <div class="top-stat heart-stat" title="Lives"><span class="heart-mini">♥</span><strong id="top-hearts">5/5</strong><small>hearts</small></div>
-          <div class="top-stat" title="Level progress"><span class="stat-star">★</span><strong id="top-level">1</strong><small>level</small></div>
-          <div class="top-stat point-stat" title="Points for AI hints"><span class="point-gem">◆</span><strong id="top-points">0</strong><small>points</small></div>
-          <div class="top-stat xp-stat" title="Experience points"><span class="stat-star">✦</span><strong id="top-xp">0</strong><small>XP</small></div>
-          <button class="sound-toggle" id="sound-toggle" data-action="toggle-sound" aria-label="Mute sounds" title="Sound on">🔊</button>
+          <div class="top-stat" data-student-chrome title="Learning streak"><span class="stat-flame">🔥</span><strong id="top-streak">0</strong><small>day streak</small></div>
+          <div class="top-stat heart-stat" data-student-chrome title="Lives"><span class="heart-mini">♥</span><strong id="top-hearts">5/5</strong><small>hearts</small></div>
+          <div class="top-stat" data-student-chrome title="Level progress"><span class="stat-star">★</span><strong id="top-level">1</strong><small>level</small></div>
+          <div class="top-stat point-stat" data-student-chrome title="Points for AI hints"><span class="point-gem">◆</span><strong id="top-points">0</strong><small>points</small></div>
+          <div class="top-stat xp-stat" data-student-chrome title="Experience points"><span class="stat-star">✦</span><strong id="top-xp">0</strong><small>XP</small></div>
+          <button class="sound-toggle" id="sound-toggle" data-student-chrome data-action="toggle-sound" aria-label="Mute sounds" title="Sound on">🔊</button>
           <button class="avatar top-avatar" data-action="profile" aria-label="Open profile">CQ</button>
         </div>
       </header>
@@ -57,6 +59,6 @@
     </main>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="/app.js?v=heart-cert-demo-5"></script>
+  <script type="module" src="/app.js?v=role-portals-1"></script>
 </body>
 </html>

@@ -51,6 +51,7 @@ Never share your key or upload `.env` to a public repository.
 - 15 cybersecurity career profiles with lessons, skills, and practical next steps.
 - Local browser progress storage and PWA shell caching.
 - Eight interactive CyberQuest missions, a 5-heart retry-friendly system, and a profile-only demo code entry.
+- Student, teacher, and invigilator demo portals opened from Profile; local school roster, score, and lesson library views are stored in this browser.
 - Skills view certificate-preparation progress across all 100 lessons, all 8 game missions, and all 9 Practice Lab missions. The final live supervised exam and any issuer fee are external requirements.
 - Demo-only streak repair and watermarked certificate preview; no payment is collected and no official credential is issued by this app.
 
@@ -62,6 +63,7 @@ Never share your key or upload `.env` to a public repository.
 - The password checker is illustrative. Never type a real password into a training app.
 - The current deliverable is the web/PWA version. Tauri desktop and Capacitor mobile packaging are not included or claimed as built in this version.
 - Progress is stored in the current browser. Use the Profile export to make a backup. Demo access codes are embedded in browser JavaScript and are presentation shortcuts only; they are not secure administrator authentication. The certificate demo code shows a watermarked preview and bypasses no real issuer verification.
+- Role IDs are hardcoded demo credentials for Northstar STEM Academy only. The role switcher and dashboards are a front-end/localStorage prototype, not real authentication or a shared school information system. Teacher and invigilator data only reflects students and staff who used this app in the same browser profile.
 
 ## Tests
 
